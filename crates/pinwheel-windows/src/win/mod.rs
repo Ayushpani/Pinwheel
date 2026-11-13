@@ -42,7 +42,7 @@ use crate::geometry::{hit, place, Hit, SIZE};
 use crate::job::{self, Outcome, Summary};
 use crate::prefs::{self, Prefs, SaveTo};
 use crate::render::{render, Fonts, Theme, View};
-use crate::slices::{image_ring, Slice};
+use crate::slices::{ring_for, Slice};
 
 pub(crate) const WM_APP_TRAY: u32 = WM_APP + 1;
 pub(crate) const WM_APP_TRIGGER: u32 = WM_APP + 2;
@@ -69,12 +69,15 @@ const CMD_LAST: usize = 40;
 const CMD_HELP: usize = 41;
 const CMD_QUIT: usize = 99;
 
-const HELP: &str = "1. Start dragging an image, several images or a folder.\n\
-2. While still dragging, press Shift. The wheel appears at the pointer.\n\
-3. Drop on a slice: JPG, PNG, WebP, ICO, TIFF, 50%, 1920 px or 500 KB.\n\n\
-Results are saved next to the originals unless you choose otherwise. Originals are never changed. \
-Move away from the wheel, or press Esc, to close it and carry on with your drag.\n\n\
-Right-click the Pinwheel icon next to the clock for options.";
+const HELP: &str = "1. Start dragging any file or folder: photos, Word, PDF, PowerPoint or Excel.\n\
+2. Keep holding the mouse button and press Shift. The wheel appears.\n\
+3. Move onto a choice and let go.\n\n\
+The middle of the wheel says what each choice does. The new file is saved next to the original, \
+and the original is never changed. A message tells you when it is done: click it to see the file.\n\n\
+To close the wheel and carry on dragging, move away from it or press Esc.\n\n\
+Word, PowerPoint and Excel files are converted by Microsoft Office or the free LibreOffice, \
+whichever you have. Nothing is sent over the internet.\n\n\
+Right-click the pinwheel icon next to the clock to choose where new files go.";
 
 pub(crate) struct App {
     main: HWND,
@@ -123,10 +126,12 @@ impl App {
             (work.left, work.top, work.right, work.bottom),
         );
         self.files.clear();
+        // The choices appear as soon as the pointer moves and Windows says
+        // what is being dragged.
+        self.ring.clear();
         self.summary = Summary {
             title: "Pinwheel".into(),
-            detail: "Move onto a slice".into(),
-            usable: true,
+            detail: "Move a little to see your choices".into(),
         };
         self.hovered = Hit::Hub;
         log::write(&format!("wheel shown at {:?}, scale {}", self.pos, scale));
@@ -148,16 +153,21 @@ impl App {
 
     fn redraw(&self) {
         let labels: Vec<&str> = self.ring.iter().map(|s| s.label).collect();
+        let unavailable: Vec<bool> = self.ring.iter().map(|s| s.missing.is_some()).collect();
+        // The hub says what the hovered slice does, or why it cannot.
         let detail = match self.hovered {
-            Hit::Slice(i) if self.summary.usable => self.ring[i].hint,
+            Hit::Slice(i) if i < self.ring.len() => {
+                self.ring[i].missing.as_deref().unwrap_or(self.ring[i].hint)
+            }
             _ => self.summary.detail.as_str(),
         };
         let view = View {
             labels: &labels,
+            unavailable: &unavailable,
             hovered: self.hovered,
             hub_title: &self.summary.title,
             hub_detail: detail,
-            disabled: !self.summary.usable,
+            disabled: false,
         };
         let pixmap = render(&view, &self.theme, &self.fonts, self.scale);
         wheel::present(self.wheel, &pixmap, self.pos);
@@ -166,7 +176,7 @@ impl App {
     fn hit_at(&self, pt: (i32, i32)) -> Hit {
         let dx = (pt.0 - self.pos.0) as f32 / self.scale - SIZE / 2.0;
         let dy = (pt.1 - self.pos.1) as f32 / self.scale - SIZE / 2.0;
-        hit(dx, dy)
+        hit(dx, dy, self.ring.len())
     }
 
     pub(crate) fn enter(&mut self, files: Vec<PathBuf>) {
@@ -174,11 +184,19 @@ impl App {
             return;
         }
         self.summary = job::summarise(&files);
+        self.ring = if files.is_empty() {
+            Vec::new()
+        } else {
+            ring_for(&files)
+        };
+        let labels: Vec<&str> = self.ring.iter().map(|s| s.label).collect();
         log::write(&format!(
-            "drag entered: {} item(s), usable: {}",
-            files.len(),
-            self.summary.usable
+            "drag entered: {} item(s), ring {labels:?}",
+            files.len()
         ));
+        if files.is_empty() {
+            self.summary.detail = "Pinwheel works with files and folders".into();
+        }
         self.files = files;
         self.redraw();
     }
@@ -193,7 +211,12 @@ impl App {
             self.hovered = h;
             self.redraw();
         }
-        matches!(h, Hit::Slice(_)) && self.summary.usable && !self.files.is_empty()
+        match h {
+            Hit::Slice(i) => {
+                !self.files.is_empty() && self.ring.get(i).is_some_and(|s| s.missing.is_none())
+            }
+            _ => false,
+        }
     }
 
     pub(crate) fn hide(&mut self) {
@@ -563,6 +586,18 @@ pub fn run() {
     };
 
     log::write("ready: tray icon, drop target and hooks in place");
+    // Look for Word, PowerPoint, Excel and LibreOffice now, so the first
+    // wheel never waits for it.
+    std::thread::spawn(|| {
+        let t = pinwheel_engine::office::tools();
+        log::write(&format!(
+            "office: Word {}, PowerPoint {}, Excel {}, LibreOffice {}",
+            t.word,
+            t.powerpoint,
+            t.excel,
+            t.libreoffice.is_some()
+        ));
+    });
     let prefs_path = prefs::default_path();
     let mut prefs = Prefs::load(&prefs_path);
     tray::add(main, TIP);
@@ -570,7 +605,7 @@ pub fn run() {
         tray::notify(
             main,
             "Pinwheel is ready",
-            "Drag an image or a folder, press Shift while dragging, and drop it on a slice. Right-click this icon for options.",
+            "Drag any file or folder, press Shift while dragging, and drop it on a choice. Right-click this icon for help and options.",
             false,
         );
         prefs.welcomed = true;
@@ -583,7 +618,7 @@ pub fn run() {
             wheel: wheel_hwnd,
             fonts,
             theme: system::theme(),
-            ring: image_ring(),
+            ring: Vec::new(),
             prefs,
             prefs_path,
             visible: false,
@@ -593,7 +628,6 @@ pub fn run() {
             summary: Summary {
                 title: String::new(),
                 detail: String::new(),
-                usable: false,
             },
             hovered: Hit::Outside,
             busy: 0,

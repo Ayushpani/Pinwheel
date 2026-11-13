@@ -21,7 +21,7 @@ Everything Windows users get, and when. Windows ships first and is tested end to
 | Totals at the end: "3 files · 14.7 MB → 1.1 MB · 92% smaller" | Works today |
 | Never enlarge (on by default) | Works today |
 | Uses every processor core | Works today |
-| Mixed file types: the wheel shows only the actions that work for all of them, plus Combine into one PDF and Make a ZIP | Release 1 |
+| Mixed file types and folders: Join everything into one PDF, in order, or put it all in one ZIP | Works today |
 | Batch rules: only shrink files bigger than a size, skip files already small enough | Release 1 |
 | Progress in the tray; cancel any batch | Release 1 |
 
@@ -46,7 +46,7 @@ Everything Windows users get, and when. Windows ships first and is tested end to
 | Feature | When |
 |---|---|
 | Command line: `pinwheel convert`, `pinwheel resize` and more | Works today |
-| Drag a file, press Shift: the wheel appears at the cursor | Release 1 |
+| Drag a file, press Shift: the wheel appears at the cursor | Works today (Windows test build) |
 | Right-click in File Explorer: Pinwheel menu | Release 1 |
 | Select files in Explorer and press a hotkey: the wheel without dragging | Release 1 |
 | Drop files on the tray icon | Release 1 |
@@ -56,7 +56,9 @@ Everything Windows users get, and when. Windows ships first and is tested end to
 
 | Feature | When |
 |---|---|
-| Up to 8 big slices around a hub with the file's thumbnail, name, size and dimensions | Release 1 |
+| A short ring for each kind of file (8 slices for photos, 1–6 for documents), with name and size in the hub | Works today (Windows test build) |
+| A slice that cannot run on this PC is greyed out and the hub says what is needed | Works today (Windows test build) |
+| A thumbnail of the file in the hub | Release 1 |
 | Three rings, one key: Convert, Tools, Mine | Release 1 |
 | Hover a slice to see the result before dropping: "JPG · about 1.4 MB · 4032 × 3024" | Release 1 |
 | Flyouts after 0.4 s: Best, Balanced, Smallest; 50%, 1080 px, 1920 px, Custom | Release 1 |
@@ -71,13 +73,15 @@ Everything Windows users get, and when. Windows ships first and is tested end to
 | Images | JPG, PNG, WebP, GIF, BMP, TIFF, ICO | Works today |
 | Images | HEIC/HEIF (Windows' own codec), AVIF, JPEG XL, camera RAW, PSD, TGA, ICNS | Release 1 |
 | Vector | SVG to PNG, JPG, WebP, PDF, ICO | Release 1 |
-| PDF | PDF to images per page, images to one PDF, text layer to TXT | Release 1 |
+| PDF | Join, split into pages, make smaller (or under a size), text to TXT, pages to pictures, to Word | Works today |
 | Audio | MP3, M4A, WAV, FLAC, OGG, Opus, AIFF and more; M4R ringtones | Release 1 |
 | Video | MP4, MOV, MKV, WebM, AVI and more; to GIF, audio only, frames | Release 1 |
 | Animated | GIF, animated WebP, APNG, short MP4/WebM | Release 2 |
-| Documents | DOCX, ODT, RTF, TXT, Markdown, HTML, EPUB to PDF and back | Release 2 |
-| Spreadsheets and data | XLSX, XLS, ODS, CSV, TSV, JSON, YAML, XML, TOML | Release 2 |
-| Presentations | PPTX, ODP to PDF or images (needs Word or LibreOffice) | Release 2 |
+| Documents | DOCX, DOC, ODT, RTF to PDF, to .docx, to text, pages to pictures (Word or LibreOffice) | Works today |
+| Documents | Markdown, HTML, EPUB | Release 2 |
+| Spreadsheets | XLSX, XLS, ODS to PDF, each sheet to CSV, old formats to .xlsx; CSV/TSV to Excel | Works today |
+| Data | JSON, YAML, XML, TOML | Release 2 |
+| Presentations | PPTX, PPT, ODP to PDF, each slide to a picture, to text, old formats to .pptx (PowerPoint or LibreOffice) | Works today |
 | Subtitles | SRT, VTT, ASS | Release 2 |
 | Archives | ZIP, 7Z, TAR, TAR.GZ; extract RAR and ISO; password ZIP; split parts | Release 2 |
 | Fonts and contacts | TTF, OTF, WOFF, WOFF2; VCF and ICS to CSV | Release 2 |
@@ -87,7 +91,7 @@ Everything Windows users get, and when. Windows ships first and is tested end to
 | File type | Release 1 | Release 2 |
 |---|---|---|
 | Images | Resize, Crop and rotate, Compress, Metadata (remove location) | Adjust, Annotate, Redact, Add background, Watermark, Remove plain background, Scan cleanup, Collage, Tiles, Palette |
-| PDF | Merge, Split, Compress, Page grid | Protect and unlock, Sign, Fill form, Page numbers, Watermark, Redact, Extract, Crop margins, Resize pages, Greyscale, Flatten, Booklet |
+| PDF | Join, Split, Smaller, Text, Pictures, Word (all work today); Page grid | Protect and unlock, Sign, Fill form, Page numbers, Watermark, Redact, Extract, Crop margins, Resize pages, Greyscale, Flatten, Booklet |
 | Video | Trim, Compress to a size, Extract audio, Make GIF | Cut out, Reframe, Rotate, Speed, Mute, Replace audio, Frames, Join, Subtitles, Reverse, Loop |
 | Audio | Trim, Normalise loudness, Ringtone | Fade, Speed and pitch, Join, Split on silence, Mono/stereo, Tags and cover art |
 | Any file | Info, Checksum, Fix wrong extension (all work today on the command line) | Rename patterns, Copy as Base64, Copy path |
@@ -148,4 +152,5 @@ Everything Windows users get, and when. Windows ships first and is tested end to
 | Running a second batch on the same folder also picks up the first batch's results | History remembers what Pinwheel made and skips it | Release 1 |
 | HEIC (iPhone photos) cannot be opened yet | Use Windows' own HEIF codec | Release 1 |
 | A 12 MP photo takes longer than the 500 ms budget | Move image work to libvips | Release 1 |
-| No wheel yet: the command line only | Build the Windows shell | Release 1 |
+| Word, PowerPoint and Excel conversions need Microsoft Office or the free LibreOffice | A built-in renderer for simple Word files | Release 2 |
+| Text from scanned PDFs is not possible (no AI, so no OCR) | Pinwheel says so plainly | By design |

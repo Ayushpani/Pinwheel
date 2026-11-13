@@ -169,7 +169,7 @@ pub fn fit_within(img: &DynamicImage, max: u32) -> DynamicImage {
 }
 
 /// Lays transparent pixels onto white, for formats without transparency.
-fn flatten(img: &DynamicImage) -> RgbImage {
+pub(crate) fn flatten(img: &DynamicImage) -> RgbImage {
     if !img.color().has_alpha() {
         return img.to_rgb8();
     }

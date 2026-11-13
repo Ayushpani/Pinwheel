@@ -21,9 +21,10 @@ Early development. This repository currently holds the shared engine core and th
 |---|---|
 | `pinwheel-core`: resize planning, size targeting, output naming, recipes, spec cards, file-type detection | Working, tested |
 | `pinwheel-engine`: bulk convert and resize (JPG, PNG, WebP, GIF, BMP, TIFF, ICO), ZIP after, output location, size targets, safe writing | Working, tested on Linux, macOS and Windows CI |
-| `pinwheel` CLI: `convert`, `resize`, `info`, `checksum`, `fix-ext`, `check`, `recipe`, `plan` | Working |
-| HEIC, RAW, PDF, audio and video conversions | Not started |
-| Windows app: tray icon, wheel on drag + Shift, 8 image slices, save-location and ZIP options, result notifications | Early test build, built by CI as `Pinwheel.exe` |
+| Documents: Word, PowerPoint, Excel to PDF (via Microsoft Office or LibreOffice); PDF join, split, smaller, to Word, to text, to pictures; sheets to CSV, CSV to Excel; join anything into one PDF | Working, tested with real files |
+| `pinwheel` CLI: `convert`, `resize`, `make`, `info`, `checksum`, `fix-ext`, `check`, `recipe`, `plan` | Working |
+| HEIC, RAW, audio and video conversions | Not started |
+| Windows app: tray icon, wheel on drag + Shift with a ring for each kind of file, save-location and ZIP options, result notifications | Test build, built by CI as `Pinwheel.exe` |
 | Native apps for Linux and macOS | Not started |
 
 ## Try the command-line tool
@@ -43,6 +44,9 @@ cargo run -p pinwheel-cli -- convert Holiday --to webp --zip
 
 # Resize everything into another folder, keeping subfolders
 cargo run -p pinwheel-cli -- resize Holiday --long-edge 1920 --into Resized
+
+# Join a folder of scans, Word files and PDFs into one PDF
+cargo run -p pinwheel-cli -- make one-pdf Application
 
 # Plan a passport photo: 35 × 45 mm at 300 DPI
 cargo run -p pinwheel-cli -- plan resize 4032x3024 --print-width "35 mm" --print-height "45 mm" --dpi 300 --fit fill-crop

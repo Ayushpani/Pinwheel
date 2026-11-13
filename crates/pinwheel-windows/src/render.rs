@@ -4,7 +4,7 @@
 use ab_glyph::{point, Font, FontVec, PxScale, ScaleFont};
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
-use crate::geometry::{slice_angle, Hit, HUB, OUTER, SIZE, SLICES};
+use crate::geometry::{slice_angle, Hit, HUB, OUTER, SIZE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
@@ -42,6 +42,8 @@ impl Fonts {
 /// Everything the wheel shows at one moment.
 pub struct View<'a> {
     pub labels: &'a [&'a str],
+    /// Slices that cannot run on this PC, drawn faded.
+    pub unavailable: &'a [bool],
     pub hovered: Hit,
     pub hub_title: &'a str,
     pub hub_detail: &'a str,
@@ -99,10 +101,11 @@ fn on(bg: [u8; 3]) -> [u8; 4] {
 }
 
 fn sector(c: f32, r_in: f32, r_out: f32, a0: f32, a1: f32) -> Option<tiny_skia::Path> {
-    const STEPS: usize = 24;
+    // About one point every 2 degrees keeps the curve smooth at any size.
+    let steps = ((a1 - a0).abs().to_degrees() / 2.0).ceil().max(8.0) as usize;
     let mut pb = PathBuilder::new();
-    for i in 0..=STEPS {
-        let a = a0 + (a1 - a0) * i as f32 / STEPS as f32;
+    for i in 0..=steps {
+        let a = a0 + (a1 - a0) * i as f32 / steps as f32;
         let (x, y) = (c + r_out * a.cos(), c + r_out * a.sin());
         if i == 0 {
             pb.move_to(x, y)
@@ -110,8 +113,8 @@ fn sector(c: f32, r_in: f32, r_out: f32, a0: f32, a1: f32) -> Option<tiny_skia::
             pb.line_to(x, y)
         }
     }
-    for i in (0..=STEPS).rev() {
-        let a = a0 + (a1 - a0) * i as f32 / STEPS as f32;
+    for i in (0..=steps).rev() {
+        let a = a0 + (a1 - a0) * i as f32 / steps as f32;
         pb.line_to(c + r_in * a.cos(), c + r_in * a.sin());
     }
     pb.close();
@@ -160,6 +163,44 @@ fn fit(font: &FontVec, size: f32, text: &str, max: f32) -> String {
         }
     }
     "…".to_string()
+}
+
+/// Breaks `text` into at most `lines` lines no wider than `max`, ending
+/// with "…" only if it still does not fit.
+fn wrap(font: &FontVec, size: f32, text: &str, max: f32, lines: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut line = String::new();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut i = 0;
+    while i < words.len() {
+        let candidate = if line.is_empty() {
+            words[i].to_string()
+        } else {
+            format!("{line} {}", words[i])
+        };
+        if measure(font, size, &candidate) <= max || line.is_empty() {
+            line = candidate;
+            i += 1;
+        } else {
+            out.push(std::mem::take(&mut line));
+            if out.len() == lines {
+                break;
+            }
+        }
+    }
+    if !line.is_empty() && out.len() < lines {
+        out.push(line);
+        i = words.len();
+    }
+    if i < words.len() || out.last().is_some_and(|l| measure(font, size, l) > max) {
+        if let Some(last) = out.last_mut() {
+            while !last.is_empty() && measure(font, size, &format!("{last}…")) > max {
+                last.pop();
+            }
+            *last = format!("{}…", last.trim_end());
+        }
+    }
+    out
 }
 
 /// Draws `text` centred on `cx`, with its baseline at `baseline`.
@@ -240,19 +281,31 @@ pub fn render(view: &View, theme: &Theme, fonts: &Fonts, scale: f32) -> Pixmap {
         pixmap.stroke_path(&p, &paint(pal.line), &stroke, id, None);
     }
 
-    let half = std::f32::consts::PI / SLICES as f32;
-    if let (Hit::Slice(i), false) = (view.hovered, view.disabled) {
-        let a = slice_angle(i);
-        let gap = 0.012;
-        if let Some(p) = sector(
-            c,
-            hub + 4.0 * scale,
-            outer - 4.0 * scale,
-            a - half + gap,
-            a + half - gap,
-        ) {
-            let [r, g, b] = theme.accent;
-            pixmap.fill_path(&p, &paint([r, g, b, 255]), FillRule::Winding, id, None);
+    let n = view.labels.len();
+    let off = |i: usize| view.unavailable.get(i).copied().unwrap_or(false);
+    let half = std::f32::consts::PI / n.max(1) as f32;
+    let lit = match view.hovered {
+        // Faded slices never light up.
+        Hit::Slice(i) if !view.disabled && !off(i) => Some(i),
+        _ => None,
+    };
+    if let Some(i) = lit {
+        let [r, g, b] = theme.accent;
+        let (r_in, r_out) = (hub + 4.0 * scale, outer - 4.0 * scale);
+        if n == 1 {
+            // The whole ring: a band with no seam.
+            let mut pb = PathBuilder::new();
+            pb.push_circle(c, c, r_out);
+            pb.push_circle(c, c, r_in);
+            if let Some(p) = pb.finish() {
+                pixmap.fill_path(&p, &paint([r, g, b, 255]), FillRule::EvenOdd, id, None);
+            }
+        } else {
+            let a = slice_angle(i, n);
+            let gap = 0.012;
+            if let Some(p) = sector(c, r_in, r_out, a - half + gap, a + half - gap) {
+                pixmap.fill_path(&p, &paint([r, g, b, 255]), FillRule::Winding, id, None);
+            }
         }
     }
 
@@ -260,8 +313,9 @@ pub fn render(view: &View, theme: &Theme, fonts: &Fonts, scale: f32) -> Pixmap {
         width: scale,
         ..Stroke::default()
     };
-    for i in 0..SLICES {
-        let a = slice_angle(i) - half;
+    // One slice needs no dividers.
+    for i in (0..n).filter(|_| n > 1) {
+        let a = slice_angle(i, n) - half;
         let mut pb = PathBuilder::new();
         pb.move_to(
             c + (hub + 10.0 * scale) * a.cos(),
@@ -276,15 +330,16 @@ pub fn render(view: &View, theme: &Theme, fonts: &Fonts, scale: f32) -> Pixmap {
         }
     }
 
-    let label_size = 14.0 * scale;
-    for (i, label) in view.labels.iter().enumerate().take(SLICES) {
-        let a = slice_angle(i);
+    // Fewer slices leave room for bigger, easier labels.
+    let label_size = if n <= 5 { 15.0 } else { 14.0 } * scale;
+    for (i, label) in view.labels.iter().enumerate() {
+        let a = slice_angle(i, n);
         let r = (hub + outer) / 2.0 + 2.0 * scale;
         let (x, y) = (c + r * a.cos(), c + r * a.sin());
-        let hot = view.hovered == Hit::Slice(i) && !view.disabled;
+        let hot = view.hovered == Hit::Slice(i) && !view.disabled && !off(i);
         let color = if hot {
             on(theme.accent)
-        } else if view.disabled {
+        } else if view.disabled || off(i) {
             pal.muted
         } else {
             pal.ink
@@ -304,7 +359,11 @@ pub fn render(view: &View, theme: &Theme, fonts: &Fonts, scale: f32) -> Pixmap {
         pixmap.fill_path(&p, &paint(pal.hub), FillRule::Winding, id, None);
         pixmap.stroke_path(&p, &paint(pal.line), &stroke, id, None);
     }
-    let max = (hub * 2.0) - 16.0 * scale;
+    let max = (hub * 2.0) - 18.0 * scale;
+    let size = 11.0 * scale;
+    let lines = wrap(&fonts.regular, size, view.hub_detail, max, 2);
+    // Centre the block of title and hint lines in the hub.
+    let lift = (lines.len().max(1) - 1) as f32 * 7.0 * scale;
     let title = fit(&fonts.bold, 12.5 * scale, view.hub_title, max);
     text(
         &mut pixmap,
@@ -312,19 +371,21 @@ pub fn render(view: &View, theme: &Theme, fonts: &Fonts, scale: f32) -> Pixmap {
         12.5 * scale,
         &title,
         c,
-        c - 3.0 * scale,
+        c - 3.0 * scale - lift,
         pal.ink,
     );
-    let detail = fit(&fonts.regular, 11.0 * scale, view.hub_detail, max);
-    text(
-        &mut pixmap,
-        &fonts.regular,
-        11.0 * scale,
-        &detail,
-        c,
-        c + 13.0 * scale,
-        pal.muted,
-    );
+    for (k, line) in lines.iter().enumerate() {
+        let baseline = c + 13.0 * scale - lift + k as f32 * 14.0 * scale;
+        text(
+            &mut pixmap,
+            &fonts.regular,
+            size,
+            line,
+            c,
+            baseline,
+            pal.muted,
+        );
+    }
 
     pixmap
 }
@@ -364,6 +425,7 @@ mod tests {
         };
         let view = View {
             labels: &labels,
+            unavailable: &[],
             hovered: Hit::Slice(2),
             hub_title: "beach.png",
             hub_detail: "5.6 MB",
@@ -389,12 +451,36 @@ mod tests {
         let Some(fonts) = test_fonts() else { return };
         let view = View {
             labels: &[],
+            unavailable: &[],
             hovered: Hit::Outside,
             hub_title: "",
             hub_detail: "",
             disabled: false,
         };
         assert_eq!(render(&view, &Theme::default(), &fonts, 1.5).width(), 468);
+    }
+
+    #[test]
+    fn hints_wrap_instead_of_cutting() {
+        let Some(fonts) = test_fonts() else { return };
+        let lines = wrap(
+            &fonts.regular,
+            11.0,
+            "Make smaller for email and forms",
+            100.0,
+            2,
+        );
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines.join(" "), "Make smaller for email and forms");
+        let long = wrap(
+            &fonts.regular,
+            11.0,
+            "This is a very long sentence that cannot possibly fit in two short lines",
+            100.0,
+            2,
+        );
+        assert_eq!(long.len(), 2);
+        assert!(long[1].ends_with('…'));
     }
 
     #[test]

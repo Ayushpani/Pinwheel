@@ -5,8 +5,14 @@
 //! safely and never over an existing file.
 
 pub mod batch;
+pub mod docs;
 pub mod image_ops;
+pub mod office;
 pub mod output;
+pub mod pages;
+pub mod pdf;
+pub mod sheets;
+pub mod text;
 
 use std::io;
 use std::path::Path;

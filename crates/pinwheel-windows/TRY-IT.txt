@@ -1,34 +1,103 @@
-Pinwheel for Windows: early test build
-=======================================
+Pinwheel for Windows: test build
+================================
 
-This build is not signed yet, so Windows may say "Windows protected your PC".
-Click "More info", then "Run anyway". Pinwheel needs no install and no internet.
+Pinwheel changes files the moment you drag them. No installing, no account,
+no internet. Your original files are never changed.
 
-1. Double-click Pinwheel.exe. A pinwheel icon appears next to the clock
-   (it may be hidden under the ^ arrow). A note says "Pinwheel is ready".
-2. In File Explorer, start dragging an image, several images or a folder.
-3. While still holding the mouse button, press Shift. The wheel appears.
-4. Move onto a slice and let go:
-     JPG, PNG, WebP, ICO, TIFF   convert to that format
-     50%                         half the width and height
-     1920 px                     longest side 1920 px
-     500 KB                      JPG under 500 KB
-5. A notification shows what happened. Click it to see the result.
 
-Results are saved next to the originals. Originals are never changed.
-Right-click the tray icon to save results in a "Pinwheel" subfolder or a
-folder you choose, to make a ZIP when converting several files, or to
-start Pinwheel with Windows.
+START IT
+--------
+1. Double-click Pinwheel.exe.
+   This build is not signed yet, so Windows may say "Windows protected your PC".
+   Click "More info", then "Run anyway".
+2. A small pinwheel icon appears next to the clock (it may be under the ^ arrow),
+   and a message says "Pinwheel is ready".
 
-What to check, and tell us about
-- Does the wheel appear when you press Shift during a drag?
-- Does it appear when it should not (for example Shift while selecting text)?
-- Does dropping on each slice give the right result, next to the original?
-- Dragging a whole folder: are all images converted, and subfolders kept?
-- Does moving off the wheel, or pressing Esc, close it and let the drag carry on?
-- Is anything slow, blurry, cut off at the screen edge, or wrong on a second monitor?
 
-Known gaps in this build
-- Images only (JPG, PNG, WebP, GIF, BMP, TIFF, ICO). No HEIC, PDF, audio or video yet.
-- Photo dates and location are not copied to the results yet.
-- No hover size preview, keyboard control or screen-reader names on the wheel yet.
+USE IT (three steps)
+--------------------
+1. Start dragging a file or a folder, as you normally would.
+2. Keep holding the mouse button and press Shift. A wheel appears.
+3. Move onto a choice and let go.
+
+The middle of the wheel tells you what each choice does.
+A message tells you when it is done. Click the message to see the new file.
+To close the wheel and keep dragging, move away from it or press Esc.
+
+
+WHAT THE WHEEL OFFERS
+---------------------
+The wheel changes to suit what you are dragging.
+
+Photos and pictures
+  JPG, PNG, WebP      convert to that format
+  PDF                 one picture: a PDF page; several: all in one PDF
+  500 KB              a JPG under 500 KB, for forms and email
+  50%                 half the width and height
+  1920 px             longest side 1920 pixels
+  ICO                 an icon
+
+Word files (.docx, .doc, .odt, .rtf)
+  PDF                 save as PDF
+  Text                copy the words into a text file
+  Images              each page as a picture
+  Word                update an old file to .docx
+
+PDF files
+  Word                turn into a Word file you can edit
+  Images              each page as a picture
+  Text                copy the words into a text file
+  Smaller             make it smaller for email and forms
+  Split               one PDF for each page
+
+PowerPoint files (.pptx, .ppt, .odp)
+  PDF                 save as PDF
+  Images              each slide as a picture
+  Text                copy the words into a text file
+  PowerPoint          update an old file to .pptx
+
+Excel files (.xlsx, .xls, .ods)
+  PDF                 save as PDF
+  CSV                 each sheet as a CSV file
+  Excel               update an old file to .xlsx
+
+CSV files
+  Excel               open as an Excel file
+
+Several files, or a folder
+  Join                put everything into one PDF, in order
+  ZIP                 put everything into one ZIP file
+
+
+GOOD TO KNOW
+------------
+- New files are saved next to the originals. To save them somewhere else,
+  right-click the pinwheel icon and choose "Save results".
+- Pages and slides as pictures, and split PDFs, go into a new folder.
+- Word, PowerPoint and Excel files are converted by Microsoft Office or the
+  free LibreOffice, whichever you have. If you have neither, those choices
+  are greyed out and the middle of the wheel says what is needed.
+- "Text" from a PDF only works if the PDF has real text. A scanned page is a
+  picture, and Pinwheel will say so.
+- Right-click the pinwheel icon for help, "Start with Windows", or to quit.
+
+
+PLEASE TELL US
+--------------
+- Did the wheel appear when you pressed Shift while dragging?
+- Did it ever appear when you did not want it?
+- Did each choice make the right file, next to the original?
+- Word, PDF, PowerPoint and Excel: did the result look right?
+- Was anything confusing, slow, blurry, or cut off at the edge of the screen?
+
+If something goes wrong, send the file
+  %LOCALAPPDATA%\Pinwheel\log.txt
+(paste that into the File Explorer address bar to find it).
+It stays on your PC unless you send it.
+
+
+NOT IN THIS BUILD YET
+---------------------
+- iPhone photos (HEIC), audio and video.
+- Photo dates and location are not copied to new pictures yet.
+- Choosing with the keyboard, and screen-reader names for the choices.

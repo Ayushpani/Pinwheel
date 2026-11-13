@@ -1,11 +1,9 @@
 //! The wheel's shape, in logical pixels (96 DPI), and where the pointer is on it.
 
-/// Slices in the ring.
-pub const SLICES: usize = 8;
 /// Radius of the ring.
 pub const OUTER: f32 = 140.0;
 /// Radius of the hub.
-pub const HUB: f32 = 54.0;
+pub const HUB: f32 = 60.0;
 /// Room around the ring for its shadow.
 pub const MARGIN: f32 = 16.0;
 /// Width and height of the wheel's window.
@@ -18,25 +16,26 @@ pub enum Hit {
     Outside,
 }
 
-/// What is under a point `dx`, `dy` logical pixels from the wheel's centre.
-pub fn hit(dx: f32, dy: f32) -> Hit {
+/// What is under a point `dx`, `dy` logical pixels from the wheel's centre,
+/// on a ring of `slices` slices.
+pub fn hit(dx: f32, dy: f32, slices: usize) -> Hit {
     let d = (dx * dx + dy * dy).sqrt();
     if d <= HUB {
         return Hit::Hub;
     }
-    if d > OUTER {
+    if d > OUTER || slices == 0 {
         return Hit::Outside;
     }
     // Slice 0 is at the top; slices go clockwise.
     let deg = dy.atan2(dx).to_degrees();
-    let step = 360.0 / SLICES as f32;
+    let step = 360.0 / slices as f32;
     let i = ((deg + 90.0 + step / 2.0).rem_euclid(360.0) / step) as usize;
-    Hit::Slice(i.min(SLICES - 1))
+    Hit::Slice(i.min(slices - 1))
 }
 
-/// The angle, in radians, through the middle of slice `i`.
-pub fn slice_angle(i: usize) -> f32 {
-    (-90.0 + i as f32 * 360.0 / SLICES as f32).to_radians()
+/// The angle, in radians, through the middle of slice `i` of `slices`.
+pub fn slice_angle(i: usize, slices: usize) -> f32 {
+    (-90.0 + i as f32 * 360.0 / slices.max(1) as f32).to_radians()
 }
 
 /// The window's top-left corner so the wheel is centred on the cursor but
@@ -57,24 +56,33 @@ mod tests {
 
     #[test]
     fn hits() {
-        assert_eq!(hit(0.0, 0.0), Hit::Hub);
-        assert_eq!(hit(0.0, -100.0), Hit::Slice(0));
-        assert_eq!(hit(70.0, -70.0), Hit::Slice(1));
-        assert_eq!(hit(100.0, 0.0), Hit::Slice(2));
-        assert_eq!(hit(0.0, 100.0), Hit::Slice(4));
-        assert_eq!(hit(-100.0, 0.0), Hit::Slice(6));
-        assert_eq!(hit(-70.0, -70.0), Hit::Slice(7));
-        assert_eq!(hit(0.0, -141.0), Hit::Outside);
+        assert_eq!(hit(0.0, 0.0, 8), Hit::Hub);
+        assert_eq!(hit(0.0, -100.0, 8), Hit::Slice(0));
+        assert_eq!(hit(70.0, -70.0, 8), Hit::Slice(1));
+        assert_eq!(hit(100.0, 0.0, 8), Hit::Slice(2));
+        assert_eq!(hit(0.0, 100.0, 8), Hit::Slice(4));
+        assert_eq!(hit(-100.0, 0.0, 8), Hit::Slice(6));
+        assert_eq!(hit(-70.0, -70.0, 8), Hit::Slice(7));
+        assert_eq!(hit(0.0, -141.0, 8), Hit::Outside);
         // Just either side of the boundary between slices 0 and 1.
         let edge = (-90.0f32 + 22.5).to_radians();
         assert_eq!(
-            hit(100.0 * (edge - 0.01).cos(), 100.0 * (edge - 0.01).sin()),
+            hit(100.0 * (edge - 0.01).cos(), 100.0 * (edge - 0.01).sin(), 8),
             Hit::Slice(0)
         );
         assert_eq!(
-            hit(100.0 * (edge + 0.01).cos(), 100.0 * (edge + 0.01).sin()),
+            hit(100.0 * (edge + 0.01).cos(), 100.0 * (edge + 0.01).sin(), 8),
             Hit::Slice(1)
         );
+    }
+
+    #[test]
+    fn fewer_slices_are_bigger() {
+        assert_eq!(hit(100.0, 0.0, 3), Hit::Slice(1));
+        assert_eq!(hit(-100.0, 0.0, 3), Hit::Slice(2));
+        assert_eq!(hit(0.0, -100.0, 1), Hit::Slice(0));
+        assert_eq!(hit(0.0, 100.0, 1), Hit::Slice(0));
+        assert_eq!(hit(0.0, -100.0, 0), Hit::Outside);
     }
 
     #[test]

@@ -85,6 +85,18 @@ enum Command {
         #[command(flatten)]
         output: OutputArgs,
     },
+    /// Documents, PDFs, slides and spreadsheets: make a PDF, join files into
+    /// one PDF, get the text or the pages as pictures, and more
+    Make {
+        /// What to make
+        #[arg(value_enum)]
+        what: Make,
+        /// Files and folders
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
+        #[command(flatten)]
+        output: OutputArgs,
+    },
     /// Validate recipe files
     Recipe { files: Vec<PathBuf> },
     /// Work out a result before making it
@@ -238,6 +250,44 @@ impl From<FormatArg> for Format {
 }
 
 #[derive(Clone, Copy, ValueEnum)]
+enum Make {
+    /// Each file as a PDF (images, Word, PowerPoint, Excel)
+    Pdf,
+    /// Everything joined, in order, into one PDF
+    OnePdf,
+    /// An editable file: PDF to Word, old formats to .docx/.pptx/.xlsx, CSV to Excel
+    Editable,
+    /// The words, as a .txt file (Word, PowerPoint, PDF)
+    Text,
+    /// Each page or slide as a picture
+    Pictures,
+    /// Each sheet as a CSV file
+    Csv,
+    /// One PDF per page
+    Pages,
+    /// A smaller PDF (use --max-size to aim for a size)
+    Smaller,
+    /// The files as they are, in one ZIP
+    Zip,
+}
+
+impl From<Make> for Action {
+    fn from(m: Make) -> Action {
+        match m {
+            Make::Pdf => Action::ToPdf,
+            Make::OnePdf => Action::Combine,
+            Make::Editable => Action::Editable,
+            Make::Text => Action::ToText,
+            Make::Pictures => Action::ToImages,
+            Make::Csv => Action::ToCsv,
+            Make::Pages => Action::Split,
+            Make::Smaller => Action::Smaller,
+            Make::Zip => Action::Zip,
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
 enum FitArg {
     Inside,
     FillCrop,
@@ -372,6 +422,11 @@ fn run(command: Command) -> Result<bool, String> {
             }
             Ok(ok)
         }
+        Command::Make {
+            what,
+            inputs,
+            output,
+        } => print_report(&batch::run(&inputs, &what.into(), &output.settings()?)?),
         Command::Convert { inputs, to, output } => {
             let action = Action::Convert { to: to.into() };
             print_report(&batch::run(&inputs, &action, &output.settings()?)?)
@@ -452,16 +507,25 @@ impl SizeArgs {
 /// Prints a batch the way the result toast shows it. Ok(false) if any file failed.
 fn print_report(report: &Report) -> Result<bool, String> {
     for d in &report.done {
-        let size = if d.from == d.to {
-            String::new()
+        let size = match (d.from, d.to) {
+            (Some(a), Some(b)) if a != b => format!(" · {a} → {b} px"),
+            _ => String::new(),
+        };
+        // Size changes matter for pictures and squeezed PDFs, not for a
+        // Word file turned into text.
+        let change = if d.from.is_some()
+            || d.output
+                .extension()
+                .is_some_and(|e| e == "pdf" || e == "zip")
+        {
+            format!(" · {}", describe_change(d.before, d.after))
         } else {
-            format!(" · {} → {} px", d.from, d.to)
+            String::new()
         };
         println!(
-            "{} → {} · {}{size}",
+            "{} → {}{change}{size}",
             d.input.display(),
-            d.output.display(),
-            describe_change(d.before, d.after)
+            d.output.display()
         );
         if let Some(note) = &d.note {
             println!("  {note}");
@@ -472,8 +536,8 @@ fn print_report(report: &Report) -> Result<bool, String> {
     }
     if !report.skipped.is_empty() {
         match report.skipped.len() {
-            1 => println!("Skipped 1 file that is not an image."),
-            n => println!("Skipped {n} files that are not images."),
+            1 => println!("Left 1 file alone: this does not work on it."),
+            n => println!("Left {n} files alone: this does not work on them."),
         }
     }
     if let Some(zip) = &report.zip {

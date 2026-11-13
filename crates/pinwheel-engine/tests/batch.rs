@@ -133,7 +133,7 @@ fn bulk_resize_into_chosen_folder_keeps_structure() {
         .iter()
         .find(|d| d.input.ends_with("market.bmp"))
         .unwrap();
-    assert_eq!(market.to, Dimensions::new(240, 320));
+    assert_eq!(market.to, Some(Dimensions::new(240, 320)));
     let back = image::open(&market.output).unwrap();
     assert_eq!((back.width(), back.height()), (240, 320));
     // The originals are untouched.
