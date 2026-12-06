@@ -5,6 +5,7 @@
 //! previewed on every system.
 
 pub mod geometry;
+pub mod guide;
 pub mod job;
 pub mod prefs;
 pub mod render;

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinwheel guide</title>
+<style>
+/* Layout: one calm column; a hero with the live wheel, then the three steps, choices, and good-to-know. */
+:root {
+  --bg: #F6F6FA; --surface: #FFFFFF; --ink: #15172B; --muted: #5A5E78; --line: #E2E3EE;
+  --indigo: #5558E8; --coral: #E5533F; --amber: #E39A12; --teal: #139C84;
+  --accent: #5558E8; --accent-ink: #FFFFFF; --glass: rgba(255,255,255,.92); --hub: #EEF0F6;
+  --key: #FFFFFF; --key-edge: #C9CBDB;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Cantarell, Ubuntu, "Noto Sans", sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Cantarell, Ubuntu, "Noto Sans", sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1020; --surface: #171A30; --ink: #ECEDF7; --muted: #A2A6C2; --line: #2A2E4A;
+  --indigo: #8B8DFF; --coral: #FF8C7C; --amber: #FFCB66; --teal: #5BDCC4;
+  --accent: #8B8DFF; --accent-ink: #0E1020; --glass: rgba(36,38,58,.94); --hub: #1C1F36;
+  --key: #23264A; --key-edge: #3A3F66; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0E1020; --surface: #171A30; --ink: #ECEDF7; --muted: #A2A6C2; --line: #2A2E4A;
+  --indigo: #8B8DFF; --coral: #FF8C7C; --amber: #FFCB66; --teal: #5BDCC4;
+  --accent: #8B8DFF; --accent-ink: #0E1020; --glass: rgba(36,38,58,.94); --hub: #1C1F36;
+  --key: #23264A; --key-edge: #3A3F66; color-scheme: dark; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: -0.015em; }
+h1 { font-size: clamp(2.6rem, 6vw, 3.8rem); font-weight: 750; line-height: 1; }
+h2 { font-size: 1.75rem; font-weight: 700; line-height: 1.15; }
+h3 { font-size: 1.1rem; font-weight: 650; }
+p { margin: 0; max-width: 62ch; }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.kicker { font: 650 .8rem/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+kbd { font: 600 .9em var(--mono); background: var(--key); border: 1px solid var(--key-edge); border-bottom-width: 3px;
+  border-radius: 7px; padding: 1px 8px; white-space: nowrap; }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 20px; top: 12px; background: var(--surface); padding: 8px 12px; }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 470px); gap: 40px; align-items: center; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand svg { width: 56px; height: 56px; flex: none; }
+.brand b { font: 700 1.3rem var(--display); letter-spacing: -.01em; }
+.hero-text { display: grid; gap: 22px; min-width: 0; }
+.hero-text .lede { font-size: 1.2rem; color: var(--muted); }
+.promise { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: .95rem; padding: 0; margin: 0; list-style: none; }
+.promise li { display: flex; align-items: center; gap: 8px; }
+.promise li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--teal); }
+
+/* The live wheel */
+.demo { display: grid; gap: 14px; justify-items: center; }
+.tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.tabs button { font: 600 .9rem var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; padding: 7px 14px; min-height: 40px; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.wheel { width: min(100%, 380px); height: auto; overflow: visible; }
+.wheel .disc { fill: var(--glass); stroke: var(--line); }
+.wheel .slice { fill: transparent; cursor: pointer; outline: none; }
+.wheel .slice .fill { fill: transparent; transition: fill .12s; }
+.wheel .slice.on .fill { fill: var(--accent); }
+.wheel .slice text { font: 700 15px var(--sans); fill: var(--ink); text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.wheel .slice.on text { fill: var(--accent-ink); }
+.wheel .slice:focus-visible .fill { stroke: var(--accent); stroke-width: 3; }
+.wheel .divider { stroke: var(--line); }
+.wheel .hub { fill: var(--hub); stroke: var(--line); }
+.wheel .hub-title { font: 700 13px var(--sans); fill: var(--ink); text-anchor: middle; }
+.wheel .hub-hint { font: 400 11.5px var(--sans); fill: var(--muted); text-anchor: middle; }
+.wheel .spin { transform-origin: 156px 156px; }
+@media (prefers-reduced-motion: no-preference) {
+  .wheel .spin.pop { animation: pop .18s cubic-bezier(.2,.9,.3,1.2) both; }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .wheel .spin.pop { animation: fade .15s both; } @keyframes fade { from { opacity: 0; } } }
+.said { min-height: 1.6em; font-weight: 600; text-align: center; }
+.demo small { color: var(--muted); font-size: .85rem; text-align: center; }
+
+/* Steps */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; counter-reset: step; padding: 0; margin: 0; list-style: none; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 12px; align-content: start; }
+.step .art { height: 92px; display: grid; place-items: center; border-radius: 12px; background: var(--bg); }
+.step .art svg { height: 70px; width: auto; }
+.step h3::before { counter-increment: step; content: counter(step) ". "; color: var(--muted); }
+.step p { color: var(--muted); font-size: .97rem; }
+
+/* Choices */
+.section { display: grid; gap: 22px; }
+.section > p { color: var(--muted); }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card h3 { display: flex; align-items: center; gap: 10px; }
+.dot { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+.card dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; font-size: .95rem; }
+.card dt { font-weight: 650; }
+.card dd { margin: 0; color: var(--muted); }
+
+/* Good to know */
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; padding: 0; margin: 0; list-style: none; }
+.facts li { display: grid; gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.facts b { font-weight: 650; }
+.facts span { color: var(--muted); font-size: .97rem; }
+footer { color: var(--muted); font-size: .9rem; display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 20px; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .steps, .facts { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#steps">Skip to how it works</a>
+<main class="wrap">
+
+  <header class="hero">
+    <div class="hero-text">
+      <div class="brand"><!--LOGO--><b>Pinwheel</b></div>
+      <h1>Drag. Shift. Drop.</h1>
+      <p class="lede">Change any file the moment you drag it. Photos, Word, PDF, PowerPoint and Excel: pick what it should become and it appears next to the original.</p>
+      <ul class="promise" aria-label="Pinwheel's promises">
+        <li>Works offline</li><li>Your originals stay untouched</li><li>No account, no AI</li><li>Free and open source</li>
+      </ul>
+    </div>
+
+    <section class="demo" aria-labelledby="demo-title">
+      <h2 id="demo-title" class="kicker">Try the wheel</h2>
+      <div class="tabs" role="tablist" aria-label="What you are dragging"></div>
+      <svg class="wheel" viewBox="0 0 312 312" role="group" aria-label="Pinwheel's wheel">
+        <g class="spin"></g>
+      </svg>
+      <p class="said" aria-live="polite"></p>
+      <small>Point at a choice, or use <kbd>Tab</kbd> and the arrow keys.</small>
+    </section>
+  </header>
+
+  <section class="section" id="steps" aria-labelledby="how">
+    <h2 id="how">How it works</h2>
+    <ol class="steps">
+      <li class="step">
+        <div class="art" aria-hidden="true">
+          <svg viewBox="0 0 120 70"><rect x="14" y="10" width="40" height="50" rx="6" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/><rect x="22" y="20" width="24" height="16" rx="3" fill="var(--teal)" opacity=".8"/><rect x="22" y="42" width="20" height="4" rx="2" fill="var(--line)"/><path d="M70 36 h26" stroke="var(--muted)" stroke-width="3" stroke-dasharray="4 5" stroke-linecap="round"/><path d="M92 26 l12 10 -12 10" fill="none" stroke="var(--muted)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h3>Start dragging</h3>
+        <p>Pick up any file or folder in File Explorer, just as you always do.</p>
+      </li>
+      <li class="step">
+        <div class="art" aria-hidden="true">
+          <svg viewBox="0 0 120 70"><rect x="18" y="14" width="84" height="42" rx="9" fill="var(--key)" stroke="var(--key-edge)" stroke-width="2"/><rect x="18" y="14" width="84" height="36" rx="9" fill="var(--key)" stroke="var(--key-edge)" stroke-width="2"/><text x="60" y="38" text-anchor="middle" font-family="var(--sans)" font-weight="700" font-size="17" fill="var(--ink)">⇧ Shift</text></svg>
+        </div>
+        <h3>Press <kbd>Shift</kbd></h3>
+        <p>Keep holding the mouse button and press Shift. The wheel appears right under your pointer.</p>
+      </li>
+      <li class="step">
+        <div class="art" aria-hidden="true">
+          <svg viewBox="0 0 120 70"><circle cx="60" cy="35" r="30" fill="var(--glass)" stroke="var(--line)" stroke-width="2"/><path d="M60 5 A30 30 0 0 1 81.2 13.8 L68.5 26.5 A12 12 0 0 0 60 23 Z" fill="var(--accent)"/><circle cx="60" cy="35" r="12" fill="var(--hub)" stroke="var(--line)" stroke-width="2"/><path d="M86 44 l0 16 4.5 -4 3.5 7 3 -1.5 -3.5 -7 6 -.5 z" fill="var(--ink)" stroke="var(--surface)" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        </div>
+        <h3>Drop on a choice</h3>
+        <p>Let go on what you want. A message tells you when it's done; click it to see the new file.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="section" aria-labelledby="choices">
+    <h2 id="choices">What the wheel offers</h2>
+    <p>The wheel changes to suit what you drag, so it only ever shows choices that make sense.</p>
+    <div class="choices">
+      <article class="card"><h3><span class="dot" style="background:var(--teal)"></span>Photos and pictures</h3><dl>
+        <dt>JPG, PNG, WebP</dt><dd>Convert to that format</dd>
+        <dt>PDF</dt><dd>One page per picture, all in one PDF</dd>
+        <dt>500 KB</dt><dd>A JPG small enough for forms and email</dd>
+        <dt>50%, 1920 px</dt><dd>Make smaller in size</dd>
+        <dt>ICO</dt><dd>An icon</dd></dl></article>
+      <article class="card"><h3><span class="dot" style="background:var(--indigo)"></span>Word files</h3><dl>
+        <dt>PDF</dt><dd>Save as PDF</dd>
+        <dt>Text</dt><dd>Copy the words into a text file</dd>
+        <dt>Images</dt><dd>Each page as a picture</dd>
+        <dt>Word</dt><dd>Update an old file to .docx</dd></dl></article>
+      <article class="card"><h3><span class="dot" style="background:var(--coral)"></span>PDF files</h3><dl>
+        <dt>Word</dt><dd>Turn into a Word file you can edit</dd>
+        <dt>Smaller</dt><dd>Shrink it for email and forms</dd>
+        <dt>Split</dt><dd>One PDF for each page</dd>
+        <dt>Images, Text</dt><dd>Pages as pictures, or just the words</dd></dl></article>
+      <article class="card"><h3><span class="dot" style="background:var(--amber)"></span>PowerPoint and Excel</h3><dl>
+        <dt>PDF</dt><dd>Save as PDF</dd>
+        <dt>Images</dt><dd>Each slide as a picture</dd>
+        <dt>CSV</dt><dd>Each sheet as a CSV file</dd>
+        <dt>Update</dt><dd>Old files to .pptx or .xlsx</dd></dl></article>
+      <article class="card"><h3><span class="dot" style="background:var(--muted)"></span>Several files or a folder</h3><dl>
+        <dt>Join</dt><dd>Everything in one PDF, in order</dd>
+        <dt>ZIP</dt><dd>Everything in one ZIP file</dd></dl></article>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="know">
+    <h2 id="know">Good to know</h2>
+    <ul class="facts">
+      <li><b>Your new file goes next to the original.</b><span>To save somewhere else, right-click the pinwheel icon next to the clock and choose Save results.</span></li>
+      <li><b>Nothing is ever overwritten.</b><span>If a name is taken, Pinwheel adds a number: photo (2).jpg.</span></li>
+      <li><b>Changed your mind?</b><span>Move off the wheel or press <kbd>Esc</kbd>. Your drag carries on as normal.</span></li>
+      <li><b>Word, PowerPoint and Excel</b><span>are converted by Microsoft Office or the free LibreOffice, whichever you have. If neither is there, the wheel says so.</span></li>
+      <li><b>Scanned PDFs are pictures.</b><span>Pinwheel can make them smaller or split them, but it can't copy words out of a scan.</span></li>
+      <li><b>Private by design.</b><span>Pinwheel never connects to the internet and contains no AI. Your files never leave your computer.</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>Pinwheel <!--VERSION--> · Free and open source (GPL-3)</span>
+    <span>Something wrong? Send <code>%LOCALAPPDATA%\Pinwheel\log.txt</code> with your report.</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var rings = {
+    photos: { tab: "Photos", file: "beach.jpg", info: "4.2 MB · 4032×3024", slices: [
+      ["JPG", "Convert to JPG"], ["PNG", "Convert to PNG"], ["WebP", "Convert to WebP"], ["PDF", "Save as a PDF page"],
+      ["500 KB", "JPG under 500 KB"], ["50%", "Resize to half"], ["1920 px", "Resize, long edge 1920 px"], ["ICO", "Make an icon"]] },
+    word: { tab: "Word", file: "letter.docx", info: "38 KB", slices: [
+      ["PDF", "Save as PDF"], ["Text", "Copy the words into a text file"], ["Images", "Each page as a picture"], ["Word", "Update to a .docx file"]] },
+    pdf: { tab: "PDF", file: "statement.pdf", info: "6.1 MB", slices: [
+      ["Word", "Edit in Word (.docx)"], ["Images", "Each page as a picture"], ["Text", "Copy the words into a text file"],
+      ["Smaller", "Make smaller for email and forms"], ["Split", "One PDF per page"]] },
+    slides: { tab: "PowerPoint", file: "talk.pptx", info: "12 MB", slices: [
+      ["PDF", "Save as PDF"], ["Images", "Each slide as a picture"], ["Text", "Copy the words into a text file"]] },
+    sheets: { tab: "Excel", file: "budget.xlsx", info: "84 KB", slices: [
+      ["PDF", "Save as PDF"], ["CSV", "Each sheet as a CSV file"], ["Excel", "Update to a .xlsx file"]] },
+    folder: { tab: "Folder", file: "Application", info: "Folder", slices: [
+      ["Join", "Join all into one PDF"], ["ZIP", "Put everything in one ZIP"]] }
+  };
+  var NS = "http://www.w3.org/2000/svg", C = 156, R = 140, H = 60;
+  var svg = document.querySelector(".wheel"), spin = svg.querySelector(".spin");
+  var said = document.querySelector(".said"), tabs = document.querySelector(".tabs");
+  var current = "photos", slices = [], hubTitle, hubHint;
+
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function polar(r, a) { return [C + r * Math.cos(a), C + r * Math.sin(a)]; }
+  function sector(r0, r1, a0, a1) {
+    if (a1 - a0 >= 2 * Math.PI - 1e-6) {
+      return "M" + (C + r1) + " " + C + " A" + r1 + " " + r1 + " 0 1 1 " + (C - r1) + " " + C + " A" + r1 + " " + r1 + " 0 1 1 " + (C + r1) + " " + C +
+             " M" + (C + r0) + " " + C + " A" + r0 + " " + r0 + " 0 1 0 " + (C - r0) + " " + C + " A" + r0 + " " + r0 + " 0 1 0 " + (C + r0) + " " + C + " Z";
+    }
+    var large = a1 - a0 > Math.PI ? 1 : 0, p = polar(r1, a0), q = polar(r1, a1), s = polar(r0, a1), t = polar(r0, a0);
+    return "M" + p + " A" + r1 + " " + r1 + " 0 " + large + " 1 " + q + " L" + s + " A" + r0 + " " + r0 + " 0 " + large + " 0 " + t + " Z";
+  }
+  function wrap(text, max) {
+    var words = text.split(" "), lines = [""];
+    words.forEach(function (w) {
+      var l = lines[lines.length - 1];
+      if ((l + " " + w).trim().length > max && l) lines.push(w); else lines[lines.length - 1] = (l + " " + w).trim();
+    });
+    return lines.slice(0, 2);
+  }
+  function setHub(title, hint) {
+    hubTitle.textContent = title;
+    while (hubHint.firstChild) hubHint.removeChild(hubHint.firstChild);
+    var lines = wrap(hint, 22);
+    lines.forEach(function (l, i) { el("tspan", { x: C, dy: i ? 15 : 0 }, hubHint).textContent = l; });
+    hubTitle.setAttribute("y", C - 4 - (lines.length - 1) * 7);
+    hubHint.setAttribute("y", C + 14 - (lines.length - 1) * 7);
+  }
+  function light(i) {
+    var ring = rings[current];
+    slices.forEach(function (s, k) { s.classList.toggle("on", k === i); });
+    if (i < 0) { setHub(ring.file, ring.info); said.textContent = ""; return; }
+    setHub(ring.file, ring.slices[i][1]);
+    said.textContent = ring.slices[i][0] + ": " + ring.slices[i][1];
+  }
+  function draw() {
+    var ring = rings[current], n = ring.slices.length, step = 2 * Math.PI / n;
+    while (spin.firstChild) spin.removeChild(spin.firstChild);
+    el("circle", { class: "disc", cx: C, cy: C, r: R }, spin);
+    slices = ring.slices.map(function (s, i) {
+      var mid = -Math.PI / 2 + i * step;
+      var g = el("g", { class: "slice", tabindex: 0, role: "button", "aria-label": s[0] + ": " + s[1] }, spin);
+      el("path", { class: "fill", d: sector(H + 4, R - 4, mid - step / 2 + 0.012, mid + step / 2 - 0.012) }, g);
+      var p = polar((H + R) / 2 + 2, mid);
+      el("text", { x: p[0], y: p[1] }, g).textContent = s[0];
+      g.addEventListener("mouseenter", function () { light(i); });
+      g.addEventListener("focus", function () { light(i); });
+      g.addEventListener("click", function () { light(i); });
+      g.addEventListener("keydown", function (e) {
+        var to = e.key === "ArrowRight" || e.key === "ArrowDown" ? (i + 1) % n : e.key === "ArrowLeft" || e.key === "ArrowUp" ? (i - 1 + n) % n : -1;
+        if (to >= 0) { e.preventDefault(); slices[to].focus(); }
+      });
+      return g;
+    });
+    if (n > 1) ring.slices.forEach(function (_, i) {
+      var a = -Math.PI / 2 + i * step - step / 2, p = polar(H + 10, a), q = polar(R - 10, a);
+      el("line", { class: "divider", x1: p[0], y1: p[1], x2: q[0], y2: q[1] }, spin);
+    });
+    el("circle", { class: "hub", cx: C, cy: C, r: H }, spin);
+    hubTitle = el("text", { class: "hub-title", x: C, y: C - 4 }, spin);
+    hubHint = el("text", { class: "hub-hint", x: C, y: C + 14 }, spin);
+    spin.classList.remove("pop"); void spin.getBBox(); spin.classList.add("pop");
+    light(-1);
+  }
+  svg.addEventListener("mouseleave", function () { light(-1); });
+  Object.keys(rings).forEach(function (key, i, keys) {
+    var b = document.createElement("button");
+    b.type = "button"; b.id = "tab-" + key; b.setAttribute("role", "tab");
+    b.textContent = rings[key].tab;
+    b.setAttribute("aria-selected", String(key === current));
+    b.tabIndex = key === current ? 0 : -1;
+    b.addEventListener("click", function () { choose(key, false); });
+    b.addEventListener("keydown", function (e) {
+      var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (d) { e.preventDefault(); choose(keys[(i + d + keys.length) % keys.length], true); }
+    });
+    tabs.appendChild(b);
+  });
+  function choose(key, focus) {
+    current = key;
+    tabs.querySelectorAll("button").forEach(function (b) {
+      var on = b.id === "tab-" + key;
+      b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+    draw();
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

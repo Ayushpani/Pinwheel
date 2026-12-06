@@ -2,7 +2,9 @@
 //! calls so it can be tested and previewed anywhere.
 
 use ab_glyph::{point, Font, FontVec, PxScale, ScaleFont};
-use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
+use tiny_skia::{
+    Color, FillRule, FilterQuality, Paint, PathBuilder, Pixmap, PixmapPaint, Stroke, Transform,
+};
 
 use crate::geometry::{slice_angle, Hit, HUB, OUTER, SIZE};
 
@@ -390,6 +392,31 @@ pub fn render(view: &View, theme: &Theme, fonts: &Fonts, scale: f32) -> Pixmap {
     pixmap
 }
 
+/// How long the wheel takes to appear.
+pub const APPEAR_MS: u32 = 120;
+
+/// One frame of the wheel appearing, `t` from 0 (start) to 1 (fully there).
+/// With motion it grows from 90% at the pointer while fading in; without
+/// (reduced motion), it only fades.
+pub fn appear(full: &Pixmap, t: f32, motion: bool) -> Pixmap {
+    let t = t.clamp(0.0, 1.0);
+    // Ease out: quick at first, settling gently.
+    let e = 1.0 - (1.0 - t).powi(3);
+    let mut frame = Pixmap::new(full.width(), full.height()).expect("same size");
+    let scale = if motion { 0.9 + 0.1 * e } else { 1.0 };
+    let c = full.width() as f32 / 2.0;
+    let transform = Transform::from_translate(c, c)
+        .pre_scale(scale, scale)
+        .pre_translate(-c, -c);
+    let paint = PixmapPaint {
+        opacity: e,
+        quality: FilterQuality::Bilinear,
+        ..PixmapPaint::default()
+    };
+    frame.draw_pixmap(0, 0, full.as_ref(), &paint, transform, None);
+    frame
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -458,6 +485,38 @@ mod tests {
             disabled: false,
         };
         assert_eq!(render(&view, &Theme::default(), &fonts, 1.5).width(), 468);
+    }
+
+    #[test]
+    fn appears_by_growing_and_fading() {
+        let Some(fonts) = test_fonts() else { return };
+        let view = View {
+            labels: &["PDF", "Text"],
+            unavailable: &[],
+            hovered: Hit::Outside,
+            hub_title: "a",
+            hub_detail: "b",
+            disabled: false,
+        };
+        let full = render(&view, &Theme::default(), &fonts, 1.0);
+        let alpha = |p: &Pixmap| p.pixels().iter().map(|c| c.alpha() as u64).sum::<u64>();
+        let (start, mid, end) = (
+            appear(&full, 0.0, true),
+            appear(&full, 0.3, true),
+            appear(&full, 1.0, true),
+        );
+        assert_eq!(alpha(&start), 0, "invisible at the start");
+        assert!(alpha(&mid) > 0 && alpha(&mid) < alpha(&full));
+        assert_eq!(end.data(), full.data(), "exactly the wheel at the end");
+        // At the edge of the ring, the growing wheel has not arrived yet.
+        let edge = (156 + 138) as u32;
+        assert!(
+            appear(&full, 0.05, true).pixel(edge, 156).unwrap().alpha()
+                < full.pixel(edge, 156).unwrap().alpha()
+        );
+        // Reduced motion: no growing, only fading.
+        let fade = appear(&full, 0.5, false);
+        assert!(fade.pixel(edge, 156).unwrap().alpha() > 0);
     }
 
     #[test]

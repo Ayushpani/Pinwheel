@@ -1,4 +1,8 @@
-# Pinwheel
+<p align="center"><img src="assets/logo/pinwheel.svg" width="112" alt=""></p>
+
+<h1 align="center">Pinwheel</h1>
+
+<p align="center"><b>Drag. Shift. Drop.</b> Change any file the moment you drag it.<br>Free, offline, open source, zero AI.</p>
 
 Pinwheel turns any file drag into a conversion or an edit, on Windows, macOS and Linux. It is free, open source, fully offline, and contains zero AI.
 
@@ -11,7 +15,7 @@ Drag a file, press Shift, and a wheel of choices appears at the cursor: convert 
 - **Yours:** recipes chain steps into one slice; custom actions plug in any command-line tool.
 - **Private:** no accounts, no telemetry, no network connections, no machine-learning models. See [NO-AI.md](NO-AI.md).
 
-Read the full product vision in [docs/VISION.md](docs/VISION.md), the Windows feature list in [docs/FEATURES.md](docs/FEATURES.md) and the plan to 1.0 in [docs/ROADMAP.md](docs/ROADMAP.md).
+Read the full product vision in [docs/VISION.md](docs/VISION.md), the Windows feature list in [docs/FEATURES.md](docs/FEATURES.md) the plan to 1.0 in [docs/ROADMAP.md](docs/ROADMAP.md), and the missions, Linux plan and launch guide in [docs/PLAYBOOK.md](docs/PLAYBOOK.md).
 
 ## Status
 

@@ -25,7 +25,7 @@ use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
-use windows::Win32::UI::Shell::{NIN_BALLOONUSERCLICK, NIN_SELECT};
+use windows::Win32::UI::Shell::{ShellExecuteW, NIN_BALLOONUSERCLICK, NIN_SELECT};
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
     DispatchMessageW, GetCursorPos, GetMessageW, KillTimer, MessageBoxW, PostMessageW,
@@ -33,15 +33,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowPos, ShowWindow, TrackPopupMenu, TranslateMessage, UnhookWindowsHookEx, HWND_TOPMOST,
     MA_NOACTIVATE, MB_ICONINFORMATION, MB_OK, MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR,
     MF_STRING, MF_UNCHECKED, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE,
-    SW_SHOWNOACTIVATE, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WM_APP,
-    WM_CONTEXTMENU, WM_DESTROY, WM_MOUSEACTIVATE, WM_NULL, WM_TIMER, WM_USER, WNDCLASSW,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPED, WS_POPUP,
+    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    WINDOW_EX_STYLE, WM_APP, WM_CONTEXTMENU, WM_DESTROY, WM_MOUSEACTIVATE, WM_NULL, WM_TIMER,
+    WM_USER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_OVERLAPPED, WS_POPUP,
 };
 
 use crate::geometry::{hit, place, Hit, SIZE};
 use crate::job::{self, Outcome, Summary};
 use crate::prefs::{self, Prefs, SaveTo};
-use crate::render::{render, Fonts, Theme, View};
+use crate::render::{appear, render, Fonts, Theme, View, APPEAR_MS};
 use crate::slices::{ring_for, Slice};
 
 pub(crate) const WM_APP_TRAY: u32 = WM_APP + 1;
@@ -53,6 +54,8 @@ pub(crate) const WM_APP_DONE: u32 = WM_APP + 5;
 /// After the mouse button comes up, wait this long for a drop before
 /// closing the wheel.
 const TIMER_HIDE: usize = 1;
+/// Drives the wheel's appear animation, a frame about every 10 ms.
+const TIMER_APPEAR: usize = 2;
 const HIDE_DELAY_MS: u32 = 400;
 
 /// The tray icon chosen with the keyboard (NIN_SELECT | NINF_KEY).
@@ -68,16 +71,6 @@ const CMD_STARTUP: usize = 30;
 const CMD_LAST: usize = 40;
 const CMD_HELP: usize = 41;
 const CMD_QUIT: usize = 99;
-
-const HELP: &str = "1. Start dragging any file or folder: photos, Word, PDF, PowerPoint or Excel.\n\
-2. Keep holding the mouse button and press Shift. The wheel appears.\n\
-3. Move onto a choice and let go.\n\n\
-The middle of the wheel says what each choice does. The new file is saved next to the original, \
-and the original is never changed. A message tells you when it is done: click it to see the file.\n\n\
-To close the wheel and carry on dragging, move away from it or press Esc.\n\n\
-Word, PowerPoint and Excel files are converted by Microsoft Office or the free LibreOffice, \
-whichever you have. Nothing is sent over the internet.\n\n\
-Right-click the pinwheel icon next to the clock to choose where new files go.";
 
 pub(crate) struct App {
     main: HWND,
@@ -95,6 +88,10 @@ pub(crate) struct App {
     hovered: Hit,
     busy: usize,
     last: Option<PathBuf>,
+    /// The fully drawn wheel, and when it started appearing.
+    frame: Option<tiny_skia::Pixmap>,
+    shown_at: Option<std::time::Instant>,
+    motion: bool,
 }
 
 thread_local! {
@@ -135,7 +132,12 @@ impl App {
         };
         self.hovered = Hit::Hub;
         log::write(&format!("wheel shown at {:?}, scale {}", self.pos, scale));
+        self.motion = system::animations_on();
+        self.shown_at = Some(std::time::Instant::now());
         self.redraw();
+        unsafe {
+            SetTimer(Some(self.main), TIMER_APPEAR, 10, None);
+        }
         unsafe {
             let _ = ShowWindow(self.wheel, SW_SHOWNOACTIVATE);
             let _ = SetWindowPos(
@@ -151,7 +153,7 @@ impl App {
         self.visible = true;
     }
 
-    fn redraw(&self) {
+    fn redraw(&mut self) {
         let labels: Vec<&str> = self.ring.iter().map(|s| s.label).collect();
         let unavailable: Vec<bool> = self.ring.iter().map(|s| s.missing.is_some()).collect();
         // The hub says what the hovered slice does, or why it cannot.
@@ -169,8 +171,26 @@ impl App {
             hub_detail: detail,
             disabled: false,
         };
-        let pixmap = render(&view, &self.theme, &self.fonts, self.scale);
-        wheel::present(self.wheel, &pixmap, self.pos);
+        self.frame = Some(render(&view, &self.theme, &self.fonts, self.scale));
+        self.paint();
+    }
+
+    /// How far the appear animation has got, from 0 to 1.
+    fn appeared(&self) -> f32 {
+        self.shown_at.map_or(1.0, |t| {
+            t.elapsed().as_secs_f32() * 1000.0 / APPEAR_MS as f32
+        })
+    }
+
+    /// Puts the current frame on screen: part-way in while appearing.
+    fn paint(&self) {
+        let Some(full) = &self.frame else { return };
+        let t = self.appeared();
+        if t < 1.0 {
+            wheel::present(self.wheel, &appear(full, t, self.motion), self.pos);
+        } else {
+            wheel::present(self.wheel, full, self.pos);
+        }
     }
 
     fn hit_at(&self, pt: (i32, i32)) -> Hit {
@@ -226,6 +246,7 @@ impl App {
             }
             self.visible = false;
             self.hovered = Hit::Outside;
+            self.shown_at = None;
         }
     }
 
@@ -299,6 +320,31 @@ fn reveal(path: &Path) {
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
+}
+
+/// Writes the guide to the app's folder and opens it in the browser.
+fn open_guide() {
+    let path = log::path().with_file_name("guide.html");
+    let written = path
+        .parent()
+        .map(std::fs::create_dir_all)
+        .transpose()
+        .and_then(|_| std::fs::write(&path, crate::guide::page()));
+    if let Err(e) = written {
+        log::write(&format!("guide not written: {e}"));
+        return;
+    }
+    let target = wide(&path.to_string_lossy());
+    unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            PCWSTR(target.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        );
+    }
 }
 
 fn message(text: &str) {
@@ -419,7 +465,7 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
                 reveal(&p);
             }
         }
-        CMD_HELP => message(HELP),
+        CMD_HELP => open_guide(),
         CMD_QUIT => unsafe {
             let _ = DestroyWindow(hwnd);
         },
@@ -451,6 +497,17 @@ unsafe extern "system" fn main_proc(
                 let _ = KillTimer(Some(hwnd), TIMER_HIDE);
             }
             with_app(App::hide);
+        }
+        WM_TIMER if wparam.0 == TIMER_APPEAR => {
+            let done = with_app(|a| {
+                a.paint();
+                !a.visible || a.appeared() >= 1.0
+            });
+            if done != Some(false) {
+                unsafe {
+                    let _ = KillTimer(Some(hwnd), TIMER_APPEAR);
+                }
+            }
         }
         WM_APP_ESCAPE => {
             with_app(App::hide);
@@ -610,6 +667,8 @@ pub fn run() {
         );
         prefs.welcomed = true;
         let _ = prefs.save(&prefs_path);
+        // The first time only: show how it works.
+        open_guide();
     }
 
     APP.with(|cell| {
@@ -632,6 +691,9 @@ pub fn run() {
             hovered: Hit::Outside,
             busy: 0,
             last: None,
+            frame: None,
+            shown_at: None,
+            motion: true,
         })
     });
 

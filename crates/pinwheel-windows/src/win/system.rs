@@ -61,6 +61,24 @@ pub fn theme() -> Theme {
     }
 }
 
+/// Whether Windows animations are on (Settings, Accessibility, Visual
+/// effects). When they are off, the wheel fades in instead of growing.
+pub fn animations_on() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    };
+    let mut on = windows::core::BOOL(1);
+    unsafe {
+        let _ = SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some(&mut on as *mut _ as *mut _),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        );
+    }
+    on.as_bool()
+}
+
 /// The work area (screen minus taskbar) and scale of the monitor under `pt`.
 pub fn monitor_at(pt: POINT) -> (RECT, f32) {
     unsafe {
